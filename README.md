@@ -1,5 +1,11 @@
 # AiDot Pixels: per-bulb control of AiDot / Linkind RGBIC lights in Home Assistant
 
+<p align="center">
+  <img src="https://github.com/H17-Labs-LLC/ha-aidot-pixels/releases/download/v0.2.1/demo.gif" width="240"
+       alt="Red, green and blue bands running along a coiled Linkind 66 ft string, driven from Home Assistant">
+  <br><sub>A Linkind HT4 66 ft string, still coiled, running a red/green/blue band test from Home Assistant (<a href="https://github.com/H17-Labs-LLC/ha-aidot-pixels/releases/download/v0.2.1/demo.mp4">MP4</a>).</sub>
+</p>
+
 Control every bulb of AiDot and Linkind RGBIC string lights from Home Assistant, locally: any color or white on any
 bulb, Christmas patterns and animations, and your own designs.
 
