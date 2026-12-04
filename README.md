@@ -3,6 +3,9 @@
 Control every bulb of AiDot and Linkind RGBIC string lights from Home Assistant, locally: any color or white on any
 bulb, Christmas patterns and animations, and your own designs.
 
+In other words: **per-pixel, individually addressable LED control (like WLED) for AiDot / Linkind smart Christmas
+string lights**, including the Linkind HT4 66 ft, which has 256 individually controllable bulbs.
+
 The AiDot app can already paint individual bulbs, but Home Assistant's built-in AiDot integration can't, and over
 Matter the whole string is a single light. This add-on uses the same local command the AiDot app uses, through the
 connection Home Assistant's AiDot integration already has. It needs no extra login and no hardware changes.
