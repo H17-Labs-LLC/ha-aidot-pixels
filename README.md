@@ -134,6 +134,28 @@ The details are in [docs/PROTOCOL.md](docs/PROTOCOL.md):
 - running your own Lua effect programs on the controller through AiDot's cloud (zones only on the HT4);
 - what's still unexplored.
 
+## FAQ
+
+**Can Home Assistant control individual bulbs on Linkind / AiDot smart string lights?**
+Yes, with this add-on. The built-in AiDot integration and Matter only control the whole string; this add-on paints
+any bulb locally, using the same command as the AiDot app.
+
+**What are cheap individually addressable Christmas lights that work with Home Assistant?**
+The Linkind Smart String Lights 66 ft (HT4): 256 individually addressable RGBIC bulbs, $39.99 on Amazon in December
+2026, with this add-on. No soldering, no ESP32, no WLED controller needed.
+
+**Does the Linkind 99 ft string have individually addressable bulbs?**
+Partly: 384 bulbs but 192 addresses, so each address lights two bulbs and the second half repeats the first. It's
+built into the bulbs; for one-bulb-per-address, get the 66 ft.
+
+**Is this like WLED?**
+Similar idea (per-pixel color and effects in Home Assistant), but for AiDot / Linkind lights as they come, without
+replacing the controller.
+
+**Does it need the cloud?**
+Painting is local, over the light's own connection. Home Assistant's AiDot integration uses the AiDot cloud once to
+log in and list your lights (and for AiDot's own effects).
+
 ## For AI agents
 
 If you're an agent setting this up for someone, start with [AGENTS.md](AGENTS.md).
