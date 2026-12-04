@@ -1,0 +1,92 @@
+paint:
+  name: Paint positions
+  description: >-
+    Paint positions (bulbs) of an AiDot RGBIC light over the local network. Leave positions empty to paint all of
+    them. Positions run from 0 to the light's count minus 1 (256 on the Linkind HT4 66 ft). Any running effect stops.
+  fields:
+    entity_id:
+      name: Light
+      description: The AiDot light or its Pixels light.
+      required: true
+      selector:
+        entity:
+          filter:
+            - integration: aidot
+              domain: light
+            - integration: aidot_pixels
+              domain: light
+    pixels:
+      name: Positions
+      description: A list like [0, 2, 4] or a string like "0-47, 60". Empty = all.
+      example: "0-47, 60"
+      selector:
+        text:
+    rgb_color:
+      name: Color
+      selector:
+        color_rgb:
+    color_temp_kelvin:
+      name: White (K)
+      selector:
+        number:
+          min: 1800
+          max: 6500
+          unit_of_measurement: K
+    "off":
+      name: Turn these positions off
+      selector:
+        boolean:
+
+set_frame:
+  name: Set frame
+  description: >-
+    Colors for positions 0, 1, 2 ... in order. With repeat on, a short list repeats along the string (["#ff0000",
+    "#00ff00"] alternates red and green). Step the offset on each call to make the pattern move. Any running effect
+    stops.
+  fields:
+    entity_id:
+      name: Light
+      description: The AiDot light or its Pixels light.
+      required: true
+      selector:
+        entity:
+          filter:
+            - integration: aidot
+              domain: light
+            - integration: aidot_pixels
+              domain: light
+    colors:
+      name: Colors
+      required: true
+      example: '["#ff0000", "#ffffff"]'
+      selector:
+        object:
+    repeat:
+      name: Repeat to fill
+      default: true
+      selector:
+        boolean:
+    offset:
+      name: Offset
+      description: Shift the pattern by this many positions.
+      default: 0
+      selector:
+        number:
+          min: -255
+          max: 255
+
+stats:
+  name: Delivery stats
+  description: >-
+    Messages sent, confirmed by the light, resent, refused and never confirmed since Home Assistant started; with a
+    light, also its number of positions.
+  fields:
+    entity_id:
+      name: Light
+      selector:
+        entity:
+          filter:
+            - integration: aidot
+              domain: light
+            - integration: aidot_pixels
+              domain: light

@@ -1,0 +1,15 @@
+{
+  "domain": "aidot_pixels",
+  "name": "AiDot Pixels",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": [
+    "aidot"
+  ],
+  "documentation": "https://github.com/H17-Labs-LLC/ha-aidot-pixels",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/H17-Labs-LLC/ha-aidot-pixels/issues",
+  "requirements": [],
+  "version": "0.2.0"
+}

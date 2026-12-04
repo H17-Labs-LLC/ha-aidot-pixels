@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "AiDot Pixels",
+        "description": "Adds a per-bulb \"Pixels\" light for each AiDot RGBIC string set up in the AiDot integration."
+      }
+    },
+    "abort": {
+      "already_configured": "AiDot Pixels is already set up."
+    }
+  }
+}

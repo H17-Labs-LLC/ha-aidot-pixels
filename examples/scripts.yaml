@@ -1,0 +1,66 @@
+# Example Home Assistant scripts for aidot_pixels. Paste into scripts.yaml (or a package) and change the entity id.
+# Tested on a Linkind HT4 66 ft string (256 positions).
+
+candy_cane_chase:
+  alias: Candy cane chase
+  mode: restart
+  sequence:
+    - repeat:
+        count: 400
+        sequence:
+          - action: aidot_pixels.set_frame
+            data:
+              entity_id: light.smart_string_lights_ht4_66ft_2
+              colors: ["#ff0000", "#ff0000", "#ffffff", "#ffffff"]
+              offset: "{{ repeat.index % 4 }}"
+          - delay: 0.5
+
+red_green_alternate:
+  alias: Red and green, every other bulb
+  sequence:
+    - action: aidot_pixels.set_frame
+      data:
+        entity_id: light.smart_string_lights_ht4_66ft_2
+        colors: ["#ff0000", "#00ff00"]
+
+warm_twinkle:
+  alias: Warm white with random twinkles
+  mode: restart
+  sequence:
+    - action: aidot_pixels.paint
+      data:
+        entity_id: light.smart_string_lights_ht4_66ft_2
+        color_temp_kelvin: 2700
+    - repeat:
+        count: 300
+        sequence:
+          - variables:
+              p: "{{ range(0, 256) | random }}"
+          - action: aidot_pixels.paint
+            data:
+              entity_id: light.smart_string_lights_ht4_66ft_2
+              pixels: "{{ p }}"
+              rgb_color: [255, 255, 255]
+          - delay: 0.3
+          - action: aidot_pixels.paint
+            data:
+              entity_id: light.smart_string_lights_ht4_66ft_2
+              pixels: "{{ p }}"
+              color_temp_kelvin: 2700
+
+single_bulb:
+  alias: Light one bulb (find a position)
+  fields:
+    position:
+      description: 0 to (positions - 1)
+      example: 0
+  sequence:
+    - action: aidot_pixels.paint
+      data:
+        entity_id: light.smart_string_lights_ht4_66ft_2
+        off: true
+    - action: aidot_pixels.paint
+      data:
+        entity_id: light.smart_string_lights_ht4_66ft_2
+        pixels: "{{ position | int }}"
+        rgb_color: [255, 0, 0]
