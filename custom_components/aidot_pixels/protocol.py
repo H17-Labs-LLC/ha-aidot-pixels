@@ -39,6 +39,8 @@ OFF = "0000000000"
 STATS = {"sent": 0, "acked": 0, "resent": 0, "refused": 0, "unacked": 0, "resets": 0}
 SILENT_RESET = 3  # sends in a row with no reply at all -> reset the connection
 _SILENT: dict[str, int] = {}
+REPLIES_SEEN = [False]  # any reply ever confirmed; if not, after BLIND_AFTER sends, send without waiting
+BLIND_AFTER = 30
 _PENDING: dict[str, asyncio.Future] = {}
 _COUNTS: dict[str, int] = {}
 _SEQ = [0]
@@ -125,10 +127,47 @@ def frame_messages(frame: list[str], positions: list[int] | None = None) -> list
     return out
 
 
+async def _send_native(dc, msgs: list[tuple[str, list[int]]]) -> set[int]:
+    """python-aidot with async_send_device_action (replies matched by seq): pipelined, with resends."""
+    pending = list(msgs)
+    for attempt in range(RETRIES + 1):
+        if not pending:
+            return set()
+        tasks = []
+        for arg, pos in pending:
+            tasks.append((arg, pos, asyncio.ensure_future(dc.async_send_device_action("colorConfig", arg, ACK_TIMEOUT))))
+            STATS["sent"] += 1
+            if attempt:
+                STATS["resent"] += 1
+            if GAP:
+                await asyncio.sleep(GAP)
+        nxt = []
+        for arg, pos, task in tasks:
+            try:
+                reply = await task
+            except ConnectionError as err:
+                raise HomeAssistantError("the light isn't connected locally right now") from err
+            except Exception:  # timeout: resend
+                nxt.append((arg, pos))
+                continue
+            if (reply.get("ack") or {}).get("code") == 200:
+                STATS["acked"] += 1
+            else:
+                STATS["refused"] += 1
+        pending = nxt
+    STATS["unacked"] += len(pending)
+    return {p for _, pos in pending for p in pos}
+
+
 async def send(dc, msgs: list[tuple[str, list[int]]]) -> set[int]:
     """Send pipelined, then resend the unconfirmed. Returns the positions never confirmed."""
     from aidot.models import DeviceActionRequest  # python-aidot, installed with HA's aidot integration
 
+    if hasattr(dc, "async_send_device_action"):  # python-aidot with reply support (PR #15 upstream)
+        return await _send_native(dc, msgs)
+    blind = not REPLIES_SEEN[0] and STATS["sent"] >= BLIND_AFTER
+    if blind and STATS["sent"] == BLIND_AFTER:
+        _LOGGER.warning("aidot_pixels: no replies visible from the lights; sending without confirmation")
     loop = asyncio.get_running_loop()
     pending = list(msgs)
     confirmed = 0
@@ -164,6 +203,10 @@ async def send(dc, msgs: list[tuple[str, list[int]]]) -> set[int]:
             batch.append((seq, arg, pos, fut))
             if GAP:
                 await asyncio.sleep(GAP)
+        if blind:  # replies can't be seen (e.g. python-aidot logs them below WARNING): don't wait or resend
+            for seq, *_ in batch:
+                _PENDING.pop(seq, None)
+            return set()
         await asyncio.wait([b[3] for b in batch], timeout=ACK_TIMEOUT)
         pending = []
         for seq, arg, pos, fut in batch:
@@ -172,6 +215,7 @@ async def send(dc, msgs: list[tuple[str, list[int]]]) -> set[int]:
                 pending.append((arg, pos))
             elif fut.result() == 200:
                 STATS["acked"] += 1
+                REPLIES_SEEN[0] = True
                 confirmed += 1
             else:
                 confirmed += 1
@@ -181,7 +225,7 @@ async def send(dc, msgs: list[tuple[str, list[int]]]) -> set[int]:
     if pending:
         _LOGGER.warning("aidot_pixels: %d message(s) never confirmed by the light", len(pending))
     dev = dc.device_id
-    if msgs and confirmed == 0:
+    if msgs and confirmed == 0 and REPLIES_SEEN[0]:
         _SILENT[dev] = _SILENT.get(dev, 0) + 1
         if _SILENT[dev] >= SILENT_RESET:
             _SILENT[dev] = 0
