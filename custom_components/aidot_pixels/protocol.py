@@ -100,9 +100,13 @@ async def pixel_count(manager, dc) -> int:
                     count = int((d.get("properties") or {}).get("stripAdjustCount") or 0)
         except Exception as err:  # cloud unreachable: fall back to the model table
             _LOGGER.warning("aidot_pixels: couldn't read the position count from AiDot (%s)", type(err).__name__)
-        if count is None:
+        # Treat 0 the same as None so an incomplete early cloud payload still falls back
+        # to PIXELS_BY_MODEL, and avoid pinning 0 in _COUNTS for the rest of the session.
+        if not count:
             count = PIXELS_BY_MODEL.get(getattr(dc.info, "model_id", ""), 0)
-        _COUNTS[dev_id] = count
+        if count > 0:
+            _COUNTS[dev_id] = count
+        return count
     return _COUNTS[dev_id]
 
 

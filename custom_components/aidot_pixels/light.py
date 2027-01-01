@@ -91,9 +91,16 @@ EFFECTS: dict[str, tuple[float | None, Any]] = {
 
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities) -> None:
     async def add_when_ready() -> None:
-        from homeassistant.helpers import entity_registry as er
-
-        for _ in range(120):  # the aidot entry may still be loading
+        # Track device IDs that already have a *_pixels entity in the registry
+        # so we don't exit the retry loop early while one of them is still connecting.
+        known_ids = {
+            e.unique_id.removesuffix("_pixels")
+            for e in er.async_get(hass).entities.values()
+            if e.platform == DOMAIN and e.unique_id.endswith("_pixels")
+        }
+        ents = []
+        ready = []
+        for attempt in range(120):  # the aidot entry may still be loading
             ents = [e for e in er.async_get(hass).entities.values() if e.platform == "aidot" and e.domain == "light"]
             ready = []
             for e in ents:
@@ -104,21 +111,44 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities) -> N
                 ready.append((e, manager, coord))
             if ents and len(ready) == len(ents):
                 break
-            if ready and _ >= 6:  # some lights loaded; don't hold them back for one that's offline
+            # Only break early after 30s if every previously known *_pixels device is ready;
+            # otherwise large setups (e.g. 25+ standard bulbs) can exit before the RGBIC string loads.
+            ready_ids = {c.device_client.device_id for _, _, c in ready}
+            if ready and attempt >= 6 and known_ids.issubset(ready_ids):
                 break
             await asyncio.sleep(5)
+
+        # Fetch stripAdjustCount once for the whole account instead of calling
+        # async_get_all_device() per bulb when a non-strip bulb returns 0.
+        cloud_counts: dict[str, int] = {}
+        if ready:
+            try:
+                data = await ready[0][1].client.async_get_all_device()
+                for d in data.get("device_list") or []:
+                    did = d.get("id")
+                    if did:
+                        cloud_counts[did] = int((d.get("properties") or {}).get("stripAdjustCount") or 0)
+            except Exception as err:
+                _LOGGER.warning("aidot_pixels: cloud list fetch failed (%s)", type(err).__name__)
+
         new = []
         for e, manager, coord in ready:
-            n = await P.pixel_count(manager, coord.device_client)
+            dev_id = coord.device_client.device_id
+            model_id = getattr(coord.device_client.info, "model_id", "")
+            n = cloud_counts.get(dev_id) or P.PIXELS_BY_MODEL.get(model_id, 0)
+            # Fall back to DEFAULT_PIXELS for already-registered *_pixels entities
+            # so a transient missing cloud property doesn't orphan the entity on restart.
+            if n <= 0 and dev_id in known_ids:
+                n = P.DEFAULT_PIXELS
             if n > 0:
+                P._COUNTS[dev_id] = n
                 light = PixelLight(coord, n)
-                hass.data[DOMAIN]["lights"][coord.device_client.device_id] = light
+                hass.data[DOMAIN]["lights"][dev_id] = light
                 new.append(light)
         _LOGGER.info("aidot_pixels: %d pixel light(s)", len(new))
         async_add_entities(new)
 
     entry.async_create_background_task(hass, add_when_ready(), "aidot_pixels setup")
-
 
 class PixelLight(RestoreEntity, LightEntity):
     _attr_has_entity_name = True
